@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+venv/
+.venv/
+obby_config.json
+obby_errors.log
+*.log
+.DS_Store

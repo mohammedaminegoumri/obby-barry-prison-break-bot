@@ -1,17 +1,21 @@
 name: Obby Bot
 
 on:
-  workflow_dispatch:        # Allows you to click "Run workflow" manually in the Actions tab
+  workflow_dispatch:        # Click "Run workflow" manually in the Actions tab
   # schedule:
-  #   - cron: '0 */6 * * *' # Optional: uncomment to run automatically every 6 hours
+  #   - cron: '0 */6 * * *' # Optional: run automatically every 6 hours
 
 env:
   # ============================================================
   #  EDIT THESE VALUES FOR HOW MANY RUNS AND HOW LONG EACH RUN
   # ============================================================
-  TOTAL_RUNS: "10"           # How many total runs (e.g. 3, 5, 10)
-  PLAY_SECONDS: "780"        # Seconds played per run (e.g. 60, 120, 300)
+  TOTAL_RUNS: "3"           # How many total runs (e.g. 3, 5, 10)
+  PLAY_SECONDS: "60"        # Seconds played per run (e.g. 60, 120, 300)
   PARALLEL: "1"             # Parallel browsers (keep 1 on GitHub runners)
+  # ============================================================
+  #  PROXY SETTINGS (optional — leave empty for direct connection)
+  # ============================================================
+  PROXY_TYPE: "http"        # Default scheme: http / https / socks4 / socks5
   # ============================================================
 
 jobs:
@@ -41,22 +45,39 @@ jobs:
           TOTAL_RUNS: ${{ env.TOTAL_RUNS }}
           PLAY_SECONDS: ${{ env.PLAY_SECONDS }}
           PARALLEL: ${{ env.PARALLEL }}
+          PROXY_TYPE: ${{ env.PROXY_TYPE }}
+          # Paste your proxies into the repository Secret named PROXIES
+          # (Settings -> Secrets and variables -> Actions -> New repository secret)
+          # One proxy per line. Leave the secret empty to use direct connection.
+          PROXIES: ${{ secrets.PROXIES }}
         run: |
           python -c "
           import os
-          from obby_bot import BotConfig, run_bot
+          from obby_bot import (
+              BotConfig, run_bot, parse_proxies_with_errors
+          )
 
           runs = int(os.environ.get('TOTAL_RUNS', '3'))
           seconds = int(os.environ.get('PLAY_SECONDS', '60'))
           parallel = int(os.environ.get('PARALLEL', '1'))
+          ptype = os.environ.get('PROXY_TYPE', 'http')
+          proxy_text = os.environ.get('PROXIES', '') or ''
 
-          print(f'Starting Obby bot: {runs} runs x {seconds}s (parallel={parallel})')
+          valid_proxies, invalid = parse_proxies_with_errors(
+              proxy_text, ptype)
+
+          print(f'Starting Obby bot: {runs} runs x {seconds}s '
+                f'(parallel={parallel}, proxies={len(valid_proxies)})')
+          if invalid:
+              print(f'WARNING: {len(invalid)} invalid proxy line(s) ignored')
 
           cfg = BotConfig(
               total_runs=runs,
               play_seconds=seconds,
               parallel=parallel,
               headless=True,
+              proxies=valid_proxies,
+              default_proxy_type=ptype,
           )
           run_bot(cfg, log=print)
           "
